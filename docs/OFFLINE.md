@@ -14,15 +14,17 @@ license file. Its repository remains available only as a documented reference.
 
 ## Tails integration
 
-Use `scripts/install-tails.sh <module>` to copy a pinned snapshot into
-Persistent Storage. It checks Tails and unlocked storage, then asks before
-running upstream install code.
+On Tails, unlock Persistent Storage, connect to Tor, and run the one-line
+command in the README. The menu copies the selected pinned snapshots into
+Persistent Storage and asks before running upstream installation code.
 
 CipherStick and MoneroMixer may download additional binaries or dependencies
 from their upstream-defined endpoints. They therefore require working network
-access when installing. MOIRÉ source is vendored, but its Tails runtime bundle
-is not: build it on Linux with Go, Flutter, Tor, and `ldd`, then copy
-`dist/moire-tails` to `~/Persistent/Tails-Vault/moire/dist/moire-tails`.
+access when installing. MOIRÉ downloads its official Tails 7 bundle
+(`v4.0-release`) and verifies SHA-256
+`a72e8711268e238bc267bb6f3a7cfb3e5811ece4f681c105806f46c403a4198d` before
+unpacking. The source tag resolves to commit
+`19f823adda77b452df1205ca231a9cf363d7b717`.
 
 Lethe is link-only because its upstream repository publishes no license file.
 Do not treat a vendored source snapshot as a security audit. Review upstream

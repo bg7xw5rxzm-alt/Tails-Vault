@@ -106,10 +106,19 @@ def main(argv: list[str] | None = None) -> int:
         return _run_tails_script(script, args.module)
 
     if args.command == "doctor":
-        tools = ("git", "python3", "torsocks", "wget", "zenity", "go", "flutter", "tor")
+        tools = (
+            "git",
+            "python3",
+            "curl or wget",
+            "sha256sum",
+            "torsocks",
+            "zenity",
+            "tor",
+        )
         print("Tails Vault prerequisites:")
         for tool in tools:
-            status = "found" if shutil.which(tool) else "missing"
+            candidates = tool.split(" or ")
+            status = "found" if any(shutil.which(item) for item in candidates) else "missing"
             print(f"  {tool:<24} {status}")
         is_tails = _is_tails()
         persistent = Path("/live/persistence/TailsData_unlocked/Persistent")
@@ -120,8 +129,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         if not is_tails:
             print("  Install/start scripts only run on Tails.")
-        if not shutil.which("flutter") or not shutil.which("go"):
-            print("  MOIRÉ requires Go + Flutter to build; a prebuilt Tails bundle is not included.")
+        if not shutil.which("tor"):
+            print("  Connect to Tor before installing tools that download dependencies.")
         return 0
 
     return 2

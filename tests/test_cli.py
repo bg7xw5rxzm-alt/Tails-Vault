@@ -61,6 +61,16 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("Usage:", result.stdout)
 
+    def test_root_installer_help_is_available(self):
+        result = subprocess.run(
+            [str(REPO_ROOT / "install.sh"), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("one-command installer", result.stdout)
+
     def test_unknown_module_is_rejected(self):
         result = subprocess.run(
             [str(REPO_ROOT / "scripts/install-tails.sh"), "unknown"],
@@ -74,6 +84,16 @@ class CliTests(unittest.TestCase):
     def test_installer_refuses_non_tails_host(self):
         result = subprocess.run(
             [str(REPO_ROOT / "scripts/install-tails.sh"), "cipherstick"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Tails OS is required", result.stderr)
+
+    def test_root_installer_refuses_non_tails_host(self):
+        result = subprocess.run(
+            [str(REPO_ROOT / "install.sh"), "all"],
             capture_output=True,
             text=True,
             check=False,

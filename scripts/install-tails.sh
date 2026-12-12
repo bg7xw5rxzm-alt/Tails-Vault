@@ -3,7 +3,26 @@ set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 MODULE="${1:-}"
+if (($#)); then
+  shift
+fi
+AUTO_APPROVE=0
+for argument in "$@"; do
+  case "$argument" in
+    --yes) AUTO_APPROVE=1 ;;
+    --help|-h)
+      MODULE="--help"
+      ;;
+    *)
+      printf 'Unknown option: %s\n' "$argument" >&2
+      exit 2
+      ;;
+  esac
+done
 PERSISTENT_ROOT="/live/persistence/TailsData_unlocked/Persistent"
+MOIRE_RELEASE="v4.0-release"
+MOIRE_ARCHIVE="moire-tails-stage4.zip"
+MOIRE_SHA256="a72e8711268e238bc267bb6f3a7cfb3e5811ece4f681c105806f46c403a4198d"
 
 usage() {
   cat <<'EOF'
@@ -16,6 +35,7 @@ Modules:
 
 Run this in Tails after unlocking Persistent Storage. The script copies a
 pinned source snapshot and asks before executing upstream installation code.
+The internal --yes option is for install.sh after its all-modules confirmation.
 EOF
 }
 
@@ -55,6 +75,15 @@ case "$MODULE" in
     ;;
 esac
 
+confirm() {
+  local prompt="$1"
+  if [[ "$AUTO_APPROVE" -eq 1 ]]; then
+    return 0
+  fi
+  read -r -p "$prompt [y/N] " CONFIRM
+  [[ "$CONFIRM" == "y" || "$CONFIRM" == "Y" ]]
+}
+
 if [[ ! -f /etc/os-release ]] || ! grep -qiE '^(ID|NAME|TAILS_PRODUCT_NAME)=.*tails' /etc/os-release; then
   echo "Tails OS is required." >&2
   exit 2
@@ -87,21 +116,20 @@ case "$MODULE" in
     echo "The upstream installer may download Bitcoin Core and verify its signatures."
     ;;
   moire)
-    echo "MOIRÉ needs a prebuilt Tails bundle or Go, Flutter, Tor, and build tools."
+    echo "MOIRÉ downloads its official Tails bundle and verifies a pinned SHA-256."
     ;;
   moneromixer)
     echo "The upstream installer may download Monero and Python components."
     ;;
 esac
-read -r -p "Continue? [y/N] " CONFIRM
-if [[ "$CONFIRM" != "y" && "$CONFIRM" != "Y" ]]; then
+if ! confirm "Continue?"; then
   echo "Cancelled."
   exit 0
 fi
 
-TEMP_DIR=""
+TEMP_DIR="$(mktemp -d)"
 cleanup() {
-  if [[ -n "$TEMP_DIR" && -d "$TEMP_DIR" ]]; then
+  if [[ -d "$TEMP_DIR" ]]; then
     rm -rf -- "$TEMP_DIR"
   fi
 }
@@ -112,7 +140,6 @@ if [[ ! -d "$SOURCE" ]]; then
     echo "Git is required to fetch the missing source snapshot." >&2
     exit 2
   fi
-  TEMP_DIR="$(mktemp -d)"
   git clone --quiet --filter=blob:none --no-checkout "$REPOSITORY" "$TEMP_DIR/source"
   git -C "$TEMP_DIR/source" checkout --quiet "$COMMIT"
   ACTUAL_COMMIT="$(git -C "$TEMP_DIR/source" rev-parse HEAD)"
@@ -123,49 +150,68 @@ if [[ ! -d "$SOURCE" ]]; then
   SOURCE="$TEMP_DIR/source"
 fi
 
+MOIRE_ARCHIVE_PATH=""
+if [[ "$MODULE" == "moire" ]]; then
+  if ! command -v sha256sum >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
+    echo "sha256sum and python3 are required to verify and unpack MOIRÉ." >&2
+    exit 2
+  fi
+  URL="https://github.com/moire-project/moire/releases/download/$MOIRE_RELEASE/$MOIRE_ARCHIVE"
+  MOIRE_ARCHIVE_PATH="$TEMP_DIR/$MOIRE_ARCHIVE"
+  if command -v curl >/dev/null 2>&1; then
+    curl --fail --location --silent --show-error --retry 3 \
+      --output "$MOIRE_ARCHIVE_PATH" "$URL"
+  elif command -v wget >/dev/null 2>&1; then
+    wget --quiet --tries=3 --output-document="$MOIRE_ARCHIVE_PATH" "$URL"
+  else
+    echo "curl or wget is required to download the official MOIRÉ Tails bundle." >&2
+    exit 2
+  fi
+  if ! printf '%s  %s\n' "$MOIRE_SHA256" "$MOIRE_ARCHIVE_PATH" \
+    | sha256sum --check --status; then
+    echo "MOIRÉ release checksum verification failed; refusing to install." >&2
+    exit 2
+  fi
+  echo "MOIRÉ official release checksum verified."
+fi
+
 mkdir -p "$(dirname -- "$DESTINATION")"
 cp -a "$SOURCE" "$DESTINATION"
 echo "Source copied to Persistent Storage."
 
 case "$MODULE" in
   cipherstick)
-    read -r -p "Run the CipherStick installer now? [y/N] " CONFIRM
-    if [[ "$CONFIRM" == "y" || "$CONFIRM" == "Y" ]]; then
-      cd "$DESTINATION"
-      ./b
-    else
-      echo "Copied only. To install later, run: cd '$DESTINATION' && ./b"
-    fi
+    cd "$DESTINATION"
+    ./b
     ;;
   moire)
     BUNDLE="$DESTINATION/dist/moire-tails"
     if [[ ! -x "$BUNDLE/start-moire.sh" ]]; then
-      if command -v go >/dev/null 2>&1 && command -v flutter >/dev/null 2>&1 \
-        && command -v tor >/dev/null 2>&1 && command -v ldd >/dev/null 2>&1; then
-        read -r -p "Build the MOIRÉ Tails bundle now? [y/N] " CONFIRM
-        if [[ "$CONFIRM" == "y" || "$CONFIRM" == "Y" ]]; then
-          cd "$DESTINATION"
-          ./package_tails.sh
-        else
-          echo "Copied source only. Build with Go, Flutter, Tor, and ldd before starting."
-        fi
-      else
-        echo "Copied source only; this is not runnable yet."
-        echo "Build on a connected Linux machine with Go, Flutter, Tor, and ldd:"
-        echo "  cd '$DESTINATION' && ./package_tails.sh"
+      mkdir -p "$DESTINATION/dist"
+      python3 -m zipfile -e "$MOIRE_ARCHIVE_PATH" "$DESTINATION/dist"
+      if [[ ! -d "$BUNDLE" ]]; then
+        echo "MOIRÉ archive did not contain the expected moire-tails directory." >&2
+        exit 2
       fi
-    else
-      echo "A packaged MOIRÉ Tails bundle is present."
+      chmod +x "$BUNDLE"/*.sh "$BUNDLE"/app/moire "$BUNDLE"/app/moire-bridge \
+        "$BUNDLE"/app/start-moire.sh "$BUNDLE"/tor/tor
+      if [[ ! -x "$BUNDLE/start-moire.sh" || ! -x "$BUNDLE/app/moire" ]]; then
+        echo "MOIRÉ release is missing required executable files." >&2
+        exit 2
+      fi
+      cat >"$BUNDLE/TAILS_VAULT_RELEASE.txt" <<EOF
+Upstream: https://github.com/moire-project/moire
+Release: $MOIRE_RELEASE
+Source commit: 19f823adda77b452df1205ca231a9cf363d7b717
+Asset: $MOIRE_ARCHIVE
+SHA-256: $MOIRE_SHA256
+EOF
     fi
+    echo "MOIRÉ is installed. Start it with: ./scripts/start-tails.sh moire"
     ;;
   moneromixer)
-    read -r -p "Run the MoneroMixer installer now? It may download dependencies. [y/N] " CONFIRM
-    if [[ "$CONFIRM" == "y" || "$CONFIRM" == "Y" ]]; then
-      cd "$DESTINATION"
-      chmod 700 scripts/shell/setup.sh
-      ./scripts/shell/setup.sh
-    else
-      echo "Copied only. To install later, run: cd '$DESTINATION' && ./scripts/shell/setup.sh"
-    fi
+    cd "$DESTINATION"
+    chmod 700 scripts/shell/setup.sh
+    ./scripts/shell/setup.sh
     ;;
 esac

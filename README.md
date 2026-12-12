@@ -36,35 +36,35 @@ python3 -m tails_vault.cli doctor
 
 ## Tails integration package
 
-Clone the integration package once on a network-connected machine or in Tails
-with Tor available. The included source snapshots mean you do not need to
-clone the three upstream repositories separately:
+On Tails, unlock Persistent Storage, connect to Tor, open a Terminal, and paste
+this one-line installer. It clones Tails Vault and opens an install menu:
 
 ```bash
-git clone https://github.com/bg7xw5rxzm-alt/Tails-Vault.git
-cd Tails-Vault
-./scripts/install-tails.sh cipherstick
-./scripts/install-tails.sh moire
-./scripts/install-tails.sh moneromixer
-./scripts/start-tails.sh cipherstick
-./scripts/start-tails.sh moneromixer
+git clone --depth 1 https://github.com/bg7xw5rxzm-alt/Tails-Vault.git "$HOME/Tails-Vault" && "$HOME/Tails-Vault/install.sh"
 ```
 
-The installer checks for Tails and unlocked Persistent Storage, copies the
-module, and asks before running upstream install code. CipherStick and
-MoneroMixer can still download their own dependencies and software, so their
-first install needs working network access through Tails.
-
-MOIRÉ needs a built Tails bundle. Build it on a Linux machine with Go, Flutter,
-Tor, and `ldd`, then copy the generated `dist/moire-tails` directory to
-`~/Persistent/Tails-Vault/moire/dist/moire-tails` in Tails. Then run:
+The command opens a menu; choose a module or install all three. To skip the
+menu and start the all-modules flow directly, append `all`:
 
 ```bash
+git clone --depth 1 https://github.com/bg7xw5rxzm-alt/Tails-Vault.git "$HOME/Tails-Vault" && "$HOME/Tails-Vault/install.sh" all
+```
+
+The installer checks Tails and unlocked
+Persistent Storage, copies sources, and asks before running upstream install
+code. If the repository is private, GitHub authentication is required to clone
+it. CipherStick and MoneroMixer may download their own dependencies and
+software, so their first install needs working network access through Tails.
+
+MOIRÉ downloads the official Tails release and verifies it against a pinned
+SHA-256 before unpacking. Starting it may require the Tails administration
+password to grant its onion-grater permission for the current session.
+
+```bash
+cd "$HOME/Tails-Vault"
 ./scripts/start-tails.sh moire
 ```
 
-MOIRÉ will use Tails' system Tor and may ask for the administration password
-to configure its onion-grater permission for the current Tails session.
 Lethe is not included because its upstream repository has no license granting
 redistribution or modification rights.
 
