@@ -26,6 +26,24 @@ def build_parser() -> argparse.ArgumentParser:
     open_parser = subparsers.add_parser("open", help="open a module repository")
     open_parser.add_argument("module", choices=[module.id for module in MODULES])
 
+    install_parser = subparsers.add_parser(
+        "install",
+        help="print the Tails installer command for one module",
+    )
+    install_parser.add_argument(
+        "module",
+        choices=["cipherstick", "moire", "moneromixer"],
+    )
+
+    start_parser = subparsers.add_parser(
+        "start",
+        help="print the Tails start command for one module",
+    )
+    start_parser.add_argument(
+        "module",
+        choices=["cipherstick", "moire", "moneromixer"],
+    )
+
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return parser
 
@@ -76,6 +94,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Review before use. Pinned commit: {module.commit}")
         if shutil.which("xdg-open"):
             webbrowser.open(module.repository)
+        return 0
+
+    if args.command == "install":
+        print(f"./scripts/install-tails.sh {args.module}")
+        return 0
+
+    if args.command == "start":
+        print(f"./scripts/start-tails.sh {args.module}")
         return 0
 
     if args.command == "doctor":

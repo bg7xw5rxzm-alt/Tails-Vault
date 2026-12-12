@@ -21,3 +21,9 @@ license file. Its repository remains available only as a documented reference.
 5. Do not treat vendoring as an independent security audit.
 
 Tails Vault does not execute upstream installers automatically.
+
+## Tails integration
+
+Use `scripts/install-tails.sh <module>` to copy a pinned snapshot into
+Persistent Storage. The script requires a Tails confirmation for each action.
+Use `scripts/start-tails.sh <module>` after successful installation.

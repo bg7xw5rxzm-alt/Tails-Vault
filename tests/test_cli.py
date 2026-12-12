@@ -29,3 +29,17 @@ class CliTests(unittest.TestCase):
             result = main([])
         self.assertEqual(result, 0)
         self.assertIn("usage:", output.getvalue())
+
+    def test_install_prints_tails_installer_command(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            result = main(["install", "cipherstick"])
+        self.assertEqual(result, 0)
+        self.assertIn("./scripts/install-tails.sh cipherstick", output.getvalue())
+
+    def test_start_prints_tails_start_command(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            result = main(["start", "moire"])
+        self.assertEqual(result, 0)
+        self.assertIn("./scripts/start-tails.sh moire", output.getvalue())

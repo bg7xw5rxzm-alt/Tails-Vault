@@ -34,6 +34,23 @@ python3 -m tails_vault.cli info cipherstick
 python3 -m tails_vault.cli doctor
 ```
 
+## Tails integration package
+
+The Tails installer copies an upstream snapshot into Persistent Storage and
+asks for confirmation before running that project's installer. It does not
+run silently and does not use GitHub from inside Tails.
+
+```bash
+./scripts/install-tails.sh cipherstick
+./scripts/install-tails.sh moire
+./scripts/install-tails.sh moneromixer
+./scripts/start-tails.sh cipherstick
+./scripts/start-tails.sh moire
+./scripts/start-tails.sh moneromixer
+```
+
+Lethe is not included in the installer until its license is clarified.
+
 Optional installation:
 
 ```bash
