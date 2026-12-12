@@ -1,0 +1,206 @@
+#!/bin/bash
+
+# Copyright (c) 2026 Ben Westgate
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
+# A CryoStick is a CipherStick that never goes online and is used to
+# create the signing wallet and sign. Started at every login, this asks
+# once, when Tails was started in Offline Mode, whether this stick is a
+# CryoStick. On a CryoStick it shows a red desktop and the CryoStick launcher
+# so it can't be mistaken for a CipherStick, requires Offline Mode at every
+# login, requires Welcome Screen persistence, and warns if Linux exposes a
+# physical network interface.
+
+DOTFILES=/live/persistence/TailsData_unlocked/dotfiles
+CRYOSTICK="$DOTFILES/.local/state/cryostick"
+
+# True if Linux exposes a physical network interface. Tails creates internal
+# virtual Ethernet interfaces even in Offline Mode, so ignore interfaces under
+# /sys/devices/virtual/net.
+physical_network_found() {
+    local dev path
+    for dev in /sys/class/net/*; do
+        [ "${dev##*/}" = lo ] && continue
+        path=$(readlink -f "$dev") || return 0
+        case "$path" in
+            /sys/devices/virtual/net/*) ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+cut_networking() {
+    network_warning=''
+    timeout --kill-after=1 2 nmcli networking off >/dev/null 2>&1 || network_warning='Network controls failed. '
+    timeout --kill-after=1 2 nmcli radio all off >/dev/null 2>&1 || network_warning='Network controls failed. '
+    [ -z "$network_warning" ] || shutdown_without_offline_mode 5
+}
+
+shutdown_without_offline_mode() {
+    local grace=${1:-10}
+    # Neither the dialog nor application cleanup owns the shutdown timer.
+    zenity --error --title='CryoStick requires Offline Mode' --width=480 \
+        --timeout="$grace" --icon-name=cryostick128 --ok-label='OK' \
+        --text="CryoStick could not confirm that Tails started in Offline Mode.
+
+${network_warning}Network shutdown was requested. Disconnect network cables now.
+
+Tails will shut down in $grace seconds. Start it again, unlock Persistent Storage, then turn on Offline Mode in the Welcome Screen." &
+    pkill -x tca >/dev/null 2>&1 &
+    PATH="$DOTFILES/.local/bin:$PATH" "$DOTFILES/.local/bin/stop-btc" >/dev/null 2>&1 &
+    sleep "$grace"
+    if ! systemctl --no-ask-password --no-block poweroff; then
+        zenity --error --title='CryoStick could not shut down' \
+            --icon-name=cryostick128 \
+            --text='Keep network cables disconnected and turn off this computer now.' &
+    fi
+    exit 1
+}
+
+# Match the Persistent Storage frontend however Tails names its interpreter.
+tps_frontend_running() {
+    pgrep -u "$(id -u)" -f '[t]ps-frontend' >/dev/null 2>&1
+}
+
+ensure_welcome_screen_persisted() {
+    while ! /usr/local/lib/tpscli is-active WelcomeScreen; do
+        if ! tps_frontend_running; then
+            tails-persistent-storage &
+            sleep 1
+        fi
+
+        zenity --info --title='Save Offline Mode' --width=480 \
+            --icon-name=preferences-system \
+            --ok-label='Enable Welcome Screen' \
+            --text='Turn on "Welcome Screen" in Persistent Storage so Tails remembers Offline Mode at every start.
+
+CryoStick will continue after Welcome Screen is turned on.' || true
+
+        while tps_frontend_running; do
+            /usr/local/lib/tpscli is-active WelcomeScreen && return 0
+            sleep 1
+        done
+    done
+}
+
+warn_physical_network() {
+    local warning_status=0 warning_text
+
+    if [ "$make_cryostick" = 1 ]; then
+        warning_text='This computer exposes a physical network interface.
+
+For a CryoStick, disable or remove the network hardware and start Tails with Offline Mode.
+
+Choose Shut Down to fix this now, or Continue Anyway to make this USB stick a CryoStick.'
+    else
+        warning_text='This computer exposes a physical network interface.
+
+For a CryoStick, disable or remove the network hardware and start Tails with Offline Mode.
+
+Choose Shut Down to fix this now, or Continue Anyway to use this CryoStick.'
+    fi
+
+    zenity --question --title='CryoStick found network hardware' --width=480 \
+        --icon-name=cryostick128 --ok-label='Continue Anyway' \
+        --cancel-label='Shut Down' --default-cancel \
+        --text="$warning_text" || warning_status=$?
+    case $warning_status in
+        0) return 0 ;;
+        1)
+            systemctl poweroff
+            exit 0
+            ;;
+        *) exit "$warning_status" ;;
+    esac
+}
+
+# First external actions on a marked stick: cut networking before loading
+# user startup code, reading greeter settings, or opening any dialog.
+if [ -e "$CRYOSTICK" ]; then
+    cut_networking
+fi
+# shellcheck source=/dev/null
+if ! . /usr/local/lib/tails-shell-library/tails-greeter.sh; then
+    [ ! -e "$CRYOSTICK" ] || shutdown_without_offline_mode
+    exit 1
+fi
+if [ -e "$CRYOSTICK" ] &&
+    [ "$(_get_tg_setting "$NETWORK_SETTING" TAILS_NETWORK)" != false ]; then
+    shutdown_without_offline_mode
+fi
+# shellcheck source=/dev/null
+. ~/.profile
+
+make_cryostick=
+if [ ! -e "$CRYOSTICK" ]; then
+    # Use the same Welcome Screen state check as Tor Connection Assistant.
+    tails_network_enabled && exit 0
+
+    question_status=0
+    zenity --question --title='Make a CryoStick?' --width=480 \
+        --icon-name=cryostick128 --ok-label='Make CryoStick' \
+        --cancel-label='Keep CipherStick' --default-cancel \
+        --text='Tails was started in Offline Mode. Do you want this stick to be a CryoStick, an offline stick for creating your wallet and signing?
+
+A CryoStick has a red desktop and should only be used offline.' || question_status=$?
+    case $question_status in
+        0) make_cryostick=1 ;;
+        1) exit 0 ;;
+        *) exit "$question_status" ;;
+    esac
+fi
+
+# Offline Mode must be saved so a CryoStick does not rely on selecting it
+# manually at every start. Check this on every CryoStick login and before the
+# marker is created for a new CryoStick.
+ensure_welcome_screen_persisted
+
+physical_network_found && warn_physical_network
+if [ "$make_cryostick" = 1 ]; then
+    touch "$CRYOSTICK"
+fi
+
+# Hide only system-installed Network apps, not Bails or user launchers.
+network_apps="$(python3 - <<'PY'
+from gi.repository import Gio
+for app in Gio.AppInfo.get_all():
+    path = app.get_filename() or ""
+    if path.startswith(("/usr/share/applications/", "/usr/local/share/applications/")) and \
+            "Network" in (app.get_categories() or "").split(";"):
+        print(app.get_id())
+PY
+)" || exit 1
+applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$applications" || exit 1
+while IFS= read -r entry_id; do
+  [ -n "$entry_id" ] || continue
+  printf '[Desktop Entry]\nHidden=true\n' > "$applications/$entry_id" || exit 1
+done <<< "$network_apps"
+# Keep Bails apps available under Office while leaving the Internet menu empty.
+sed -i '/^Categories=/s/Network;//' \
+  "$DOTFILES/.local/share/applications/"{bails,bitcoin-qt}.desktop
+
+gsettings set org.gnome.desktop.background picture-uri "file://$DOTFILES/.local/share/backgrounds/cryostick-light.svg"
+gsettings set org.gnome.desktop.background picture-uri-dark "file://$DOTFILES/.local/share/backgrounds/cryostick-dark.svg"
+gsettings set org.gnome.desktop.background picture-options stretched
+# Updates restore the CipherStick launcher, so reapply this at every login.
+sed --in-place 's/^Name=CipherStick$/Name=CryoStick/; s/^Icon=bails128$/Icon=cryostick128/' \
+    "$DOTFILES/.local/share/applications/"{bails,org.gnome.Zenity}.desktop

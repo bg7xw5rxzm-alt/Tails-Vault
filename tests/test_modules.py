@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from tails_vault.modules import MODULES, get_module
 
@@ -17,3 +18,9 @@ class ModuleRegistryTests(unittest.TestCase):
 
     def test_unknown_module_returns_none(self):
         self.assertIsNone(get_module("does-not-exist"))
+
+    def test_vendored_modules_include_commit_provenance(self):
+        root = Path(__file__).resolve().parents[1]
+        for module_id in ("cipherstick", "moire", "moneromixer"):
+            provenance = root / "vendor" / module_id / "VENDORED_COMMIT.txt"
+            self.assertTrue(provenance.is_file())

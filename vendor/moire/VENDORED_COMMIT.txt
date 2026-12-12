@@ -1,0 +1,3 @@
+Repository: https://github.com/moire-project/moire
+Commit: 295a57a23a2795504ed8ef4537ce20b5cdb67b16
+License: MOIRE Source-Available Dual License 1.0

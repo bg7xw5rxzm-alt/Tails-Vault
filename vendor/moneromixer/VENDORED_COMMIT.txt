@@ -1,0 +1,3 @@
+Repository: https://github.com/FungibilityMatters/MoneroMixer
+Commit: 3b045ff85ffcc38b1c238c4d1b9ef61c187f97c0
+License: MIT
