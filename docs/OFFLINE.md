@@ -12,18 +12,18 @@ This avoids contacting GitHub again when preparing or installing a Tails bundle.
 Lethe is **not** vendored because the upstream repository has no explicit
 license file. Its repository remains available only as a documented reference.
 
-## Before use
-
-1. Use `python3 -m tails_vault.cli doctor`.
-2. Review `VENDORED_COMMIT.txt` and the upstream license in each vendor directory.
-3. Verify the source in an environment you trust.
-4. Use each upstream project's own installation instructions.
-5. Do not treat vendoring as an independent security audit.
-
-Tails Vault does not execute upstream installers automatically.
-
 ## Tails integration
 
 Use `scripts/install-tails.sh <module>` to copy a pinned snapshot into
-Persistent Storage. The script requires a Tails confirmation for each action.
-Use `scripts/start-tails.sh <module>` after successful installation.
+Persistent Storage. It checks Tails and unlocked storage, then asks before
+running upstream install code.
+
+CipherStick and MoneroMixer may download additional binaries or dependencies
+from their upstream-defined endpoints. They therefore require working network
+access when installing. MOIRÉ source is vendored, but its Tails runtime bundle
+is not: build it on Linux with Go, Flutter, Tor, and `ldd`, then copy
+`dist/moire-tails` to `~/Persistent/Tails-Vault/moire/dist/moire-tails`.
+
+Lethe is link-only because its upstream repository publishes no license file.
+Do not treat a vendored source snapshot as a security audit. Review upstream
+documentation and verify any binaries before trusting them with sensitive data.

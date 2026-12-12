@@ -18,8 +18,8 @@ its license is clarified.
 
 ## Principles
 
-- User action is explicit; Tails Vault never installs or starts a module automatically.
-- Upstream code stays upstream.
+- User action is explicit; installers ask before running upstream code.
+- Vendored upstream snapshots remain unmodified and clearly attributed.
 - Binaries and generated secrets are never committed.
 - MIT and source-available license boundaries are documented.
 - The MoneroMixer module is an adapter and risk warning, not a guarantee of anonymity.
@@ -36,20 +36,37 @@ python3 -m tails_vault.cli doctor
 
 ## Tails integration package
 
-The Tails installer copies an upstream snapshot into Persistent Storage and
-asks for confirmation before running that project's installer. It does not
-run silently and does not use GitHub from inside Tails.
+Clone the integration package once on a network-connected machine or in Tails
+with Tor available. The included source snapshots mean you do not need to
+clone the three upstream repositories separately:
 
 ```bash
+git clone https://github.com/bg7xw5rxzm-alt/Tails-Vault.git
+cd Tails-Vault
 ./scripts/install-tails.sh cipherstick
 ./scripts/install-tails.sh moire
 ./scripts/install-tails.sh moneromixer
 ./scripts/start-tails.sh cipherstick
-./scripts/start-tails.sh moire
 ./scripts/start-tails.sh moneromixer
 ```
 
-Lethe is not included in the installer until its license is clarified.
+The installer checks for Tails and unlocked Persistent Storage, copies the
+module, and asks before running upstream install code. CipherStick and
+MoneroMixer can still download their own dependencies and software, so their
+first install needs working network access through Tails.
+
+MOIRÉ needs a built Tails bundle. Build it on a Linux machine with Go, Flutter,
+Tor, and `ldd`, then copy the generated `dist/moire-tails` directory to
+`~/Persistent/Tails-Vault/moire/dist/moire-tails` in Tails. Then run:
+
+```bash
+./scripts/start-tails.sh moire
+```
+
+MOIRÉ will use Tails' system Tor and may ask for the administration password
+to configure its onion-grater permission for the current Tails session.
+Lethe is not included because its upstream repository has no license granting
+redistribution or modification rights.
 
 Optional installation:
 

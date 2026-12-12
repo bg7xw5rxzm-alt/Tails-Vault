@@ -3,6 +3,7 @@
 import argparse
 import os
 import shutil
+import subprocess
 import sys
 import webbrowser
 from pathlib import Path
@@ -28,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     install_parser = subparsers.add_parser(
         "install",
-        help="print the Tails installer command for one module",
+        help="install one module in Tails Persistent Storage",
     )
     install_parser.add_argument(
         "module",
@@ -37,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     start_parser = subparsers.add_parser(
         "start",
-        help="print the Tails start command for one module",
+        help="start an installed module in Tails",
     )
     start_parser.add_argument(
         "module",
@@ -97,23 +98,47 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "install":
-        print(f"./scripts/install-tails.sh {args.module}")
-        return 0
+        script = Path(__file__).resolve().parents[1] / "scripts" / "install-tails.sh"
+        return _run_tails_script(script, args.module)
 
     if args.command == "start":
-        print(f"./scripts/start-tails.sh {args.module}")
-        return 0
+        script = Path(__file__).resolve().parents[1] / "scripts" / "start-tails.sh"
+        return _run_tails_script(script, args.module)
 
     if args.command == "doctor":
-        tools = ("git", "python3", "torsocks", "qemu-system-x86_64")
+        tools = ("git", "python3", "torsocks", "wget", "zenity", "go", "flutter", "tor")
         print("Tails Vault prerequisites:")
         for tool in tools:
             status = "found" if shutil.which(tool) else "missing"
             print(f"  {tool:<24} {status}")
-        print(f"  is Tails:                 {'yes' if _is_tails() else 'no'}")
+        is_tails = _is_tails()
+        persistent = Path("/live/persistence/TailsData_unlocked/Persistent")
+        print(f"  is Tails:                 {'yes' if is_tails else 'no'}")
+        print(
+            "  Persistent Storage:       "
+            f"{'unlocked' if persistent.is_dir() else 'locked/not mounted'}"
+        )
+        if not is_tails:
+            print("  Install/start scripts only run on Tails.")
+        if not shutil.which("flutter") or not shutil.which("go"):
+            print("  MOIRÉ requires Go + Flutter to build; a prebuilt Tails bundle is not included.")
         return 0
 
     return 2
+
+
+def _run_tails_script(script: Path, module: str) -> int:
+    if not script.is_file():
+        print(
+            "Tails Vault scripts are missing. Run this command from a source checkout.",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        return subprocess.run([str(script), module], check=False).returncode
+    except OSError as exc:
+        print(f"Could not run Tails Vault script: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

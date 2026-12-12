@@ -14,7 +14,8 @@ Each vendor directory is a source snapshot at an explicit commit.
 
 - **CipherStick:** MIT.
 - **Lethe:** no license file is present upstream. Link-only integration is used
-  until the upstream author publishes an explicit license.
+  until the upstream author publishes an explicit license. It is not cloned,
+  copied, or launched by Tails Vault.
 - **MOIRÉ:** source-available, non-commercial dual license. Commercial use
   requires the upstream author's written license.
 - **MoneroMixer:** MIT.

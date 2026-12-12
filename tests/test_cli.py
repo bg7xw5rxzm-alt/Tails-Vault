@@ -1,8 +1,13 @@
 import io
+import subprocess
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 
 from tails_vault.cli import main
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 class CliTests(unittest.TestCase):
@@ -30,16 +35,48 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertIn("usage:", output.getvalue())
 
-    def test_install_prints_tails_installer_command(self):
-        output = io.StringIO()
-        with redirect_stdout(output):
-            result = main(["install", "cipherstick"])
-        self.assertEqual(result, 0)
-        self.assertIn("./scripts/install-tails.sh cipherstick", output.getvalue())
+    @patch("tails_vault.cli.subprocess.run")
+    def test_install_runs_tails_installer(self, run):
+        run.return_value.returncode = 0
+        self.assertEqual(main(["install", "cipherstick"]), 0)
+        command = run.call_args.args[0]
+        self.assertTrue(command[0].endswith("scripts/install-tails.sh"))
+        self.assertEqual(command[1], "cipherstick")
 
-    def test_start_prints_tails_start_command(self):
-        output = io.StringIO()
-        with redirect_stdout(output):
-            result = main(["start", "moire"])
-        self.assertEqual(result, 0)
-        self.assertIn("./scripts/start-tails.sh moire", output.getvalue())
+    @patch("tails_vault.cli.subprocess.run")
+    def test_start_runs_tails_launcher(self, run):
+        run.return_value.returncode = 0
+        self.assertEqual(main(["start", "moire"]), 0)
+        command = run.call_args.args[0]
+        self.assertTrue(command[0].endswith("scripts/start-tails.sh"))
+        self.assertEqual(command[1], "moire")
+
+    def test_tails_installer_help_is_available(self):
+        result = subprocess.run(
+            [str(REPO_ROOT / "scripts/install-tails.sh"), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("Usage:", result.stdout)
+
+    def test_unknown_module_is_rejected(self):
+        result = subprocess.run(
+            [str(REPO_ROOT / "scripts/install-tails.sh"), "unknown"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Unsupported module", result.stderr)
+
+    def test_installer_refuses_non_tails_host(self):
+        result = subprocess.run(
+            [str(REPO_ROOT / "scripts/install-tails.sh"), "cipherstick"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Tails OS is required", result.stderr)
