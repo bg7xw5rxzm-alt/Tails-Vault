@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tails-vault"
+version = "0.1.0"
+description = "A unified launcher and safety guide for privacy tools on Tails OS"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Xitewei" }]
+dependencies = []
+
+[project.scripts]
+tails-vault = "tails_vault.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["tails_vault*"]
