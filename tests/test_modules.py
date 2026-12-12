@@ -24,3 +24,13 @@ class ModuleRegistryTests(unittest.TestCase):
         for module_id in ("cipherstick", "moire", "moneromixer"):
             provenance = root / "vendor" / module_id / "VENDORED_COMMIT.txt"
             self.assertTrue(provenance.is_file())
+
+    def test_moire_runtime_matches_installer_release_pin(self):
+        module = get_module("moire")
+        self.assertIsNotNone(module)
+        self.assertEqual(module.release, "v4.0-release")
+        self.assertEqual(
+            module.release_commit,
+            "19f823adda77b452df1205ca231a9cf363d7b717",
+        )
+        self.assertRegex(module.release_sha256, r"^[0-9a-f]{64}$")

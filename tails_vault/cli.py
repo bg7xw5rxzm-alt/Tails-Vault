@@ -59,6 +59,10 @@ def _print_module(module_id: str) -> None:
     print(f"Purpose: {module.purpose}")
     print(f"License: {module.license}")
     print(f"Risk: {module.risk}")
+    if module.release:
+        print(f"Runtime release: {module.release}")
+        print(f"Runtime source commit: {module.release_commit}")
+        print(f"Runtime SHA-256: {module.release_sha256}")
     print("Requirements:")
     for requirement in module.requirements:
         print(f"  - {requirement}")

@@ -1,7 +1,4 @@
-"""Pinned upstream module definitions.
-
-Tails Vault deliberately stores references rather than copying upstream code.
-"""
+"""Pinned upstream source and runtime module definitions."""
 
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -17,6 +14,9 @@ class Module:
     license: str
     risk: str
     requirements: tuple[str, ...]
+    release: str | None = None
+    release_commit: str | None = None
+    release_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -51,7 +51,10 @@ MODULES: tuple[Module, ...] = (
         purpose="Tor onion messaging with a post-quantum hybrid ratchet.",
         license="MOIRE Source-Available Dual License 1.0",
         risk="High: upstream is not independently audited; non-commercial use only.",
-        requirements=("Linux", "Go", "Tor"),
+        requirements=("Tails OS 7", "Tor", "Internet for the pinned release download"),
+        release="v4.0-release",
+        release_commit="19f823adda77b452df1205ca231a9cf363d7b717",
+        release_sha256="a72e8711268e238bc267bb6f3a7cfb3e5811ece4f681c105806f46c403a4198d",
     ),
     Module(
         id="moneromixer",

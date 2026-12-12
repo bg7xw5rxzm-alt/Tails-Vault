@@ -2,6 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT_DIR/scripts/lib/paths.sh"
+source "$ROOT_DIR/scripts/lib/install.sh"
 MODULE="${1:-}"
 if (($#)); then
   shift
@@ -21,6 +23,7 @@ for argument in "$@"; do
 done
 PERSISTENT_ROOT="/live/persistence/TailsData_unlocked/Persistent"
 MOIRE_RELEASE="v4.0-release"
+MOIRE_RELEASE_COMMIT="19f823adda77b452df1205ca231a9cf363d7b717"
 MOIRE_ARCHIVE="moire-tails-stage4.zip"
 MOIRE_SHA256="a72e8711268e238bc267bb6f3a7cfb3e5811ece4f681c105806f46c403a4198d"
 
@@ -52,19 +55,19 @@ fi
 case "$MODULE" in
   cipherstick)
     SOURCE="$ROOT_DIR/vendor/cipherstick"
-    DESTINATION="$PERSISTENT_ROOT/Tails-Vault/cipherstick"
+    DESTINATION="$(tails_vault_module_path "$PERSISTENT_ROOT" cipherstick)"
     REPOSITORY="https://github.com/BenWestgate/Bails.git"
     COMMIT="f9651479171089072c760ca3886efb1d5065ee95"
     ;;
   moire)
     SOURCE="$ROOT_DIR/vendor/moire"
-    DESTINATION="$PERSISTENT_ROOT/Tails-Vault/moire"
+    DESTINATION="$(tails_vault_module_path "$PERSISTENT_ROOT" moire)"
     REPOSITORY="https://github.com/moire-project/moire.git"
     COMMIT="295a57a23a2795504ed8ef4537ce20b5cdb67b16"
     ;;
   moneromixer)
     SOURCE="$ROOT_DIR/vendor/moneromixer"
-    DESTINATION="$PERSISTENT_ROOT/Tails-Vault/moneromixer"
+    DESTINATION="$(tails_vault_module_path "$PERSISTENT_ROOT" moneromixer)"
     REPOSITORY="https://github.com/FungibilityMatters/MoneroMixer.git"
     COMMIT="3b045ff85ffcc38b1c238c4d1b9ef61c187f97c0"
     ;;
@@ -175,8 +178,7 @@ if [[ "$MODULE" == "moire" ]]; then
   echo "MOIRÉ official release checksum verified."
 fi
 
-mkdir -p "$(dirname -- "$DESTINATION")"
-cp -a "$SOURCE" "$DESTINATION"
+tails_vault_copy_snapshot "$SOURCE" "$DESTINATION"
 echo "Source copied to Persistent Storage."
 
 case "$MODULE" in
@@ -187,25 +189,8 @@ case "$MODULE" in
   moire)
     BUNDLE="$DESTINATION/dist/moire-tails"
     if [[ ! -x "$BUNDLE/start-moire.sh" ]]; then
-      mkdir -p "$DESTINATION/dist"
-      python3 -m zipfile -e "$MOIRE_ARCHIVE_PATH" "$DESTINATION/dist"
-      if [[ ! -d "$BUNDLE" ]]; then
-        echo "MOIRÉ archive did not contain the expected moire-tails directory." >&2
-        exit 2
-      fi
-      chmod +x "$BUNDLE"/*.sh "$BUNDLE"/app/moire "$BUNDLE"/app/moire-bridge \
-        "$BUNDLE"/app/start-moire.sh "$BUNDLE"/tor/tor
-      if [[ ! -x "$BUNDLE/start-moire.sh" || ! -x "$BUNDLE/app/moire" ]]; then
-        echo "MOIRÉ release is missing required executable files." >&2
-        exit 2
-      fi
-      cat >"$BUNDLE/TAILS_VAULT_RELEASE.txt" <<EOF
-Upstream: https://github.com/moire-project/moire
-Release: $MOIRE_RELEASE
-Source commit: 19f823adda77b452df1205ca231a9cf363d7b717
-Asset: $MOIRE_ARCHIVE
-SHA-256: $MOIRE_SHA256
-EOF
+      tails_vault_unpack_moire_bundle "$MOIRE_ARCHIVE_PATH" "$BUNDLE" \
+        "$MOIRE_SHA256" "$MOIRE_RELEASE" "$MOIRE_RELEASE_COMMIT" "$MOIRE_ARCHIVE"
     fi
     echo "MOIRÉ is installed. Start it with: ./scripts/start-tails.sh moire"
     ;;

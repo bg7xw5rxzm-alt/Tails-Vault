@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/lib/paths.sh"
 MODULE="${1:-}"
 if (($#)); then
   shift
 fi
-PERSISTENT_ROOT="/live/persistence/TailsData_unlocked/Persistent/Tails-Vault"
+PERSISTENT_ROOT="/live/persistence/TailsData_unlocked/Persistent"
 
 usage() {
   echo "Usage: ./scripts/start-tails.sh MODULE"
@@ -36,18 +38,17 @@ case "$MODULE" in
     exit 2
     ;;
   moire)
-    TARGET="$PERSISTENT_ROOT/moire/dist/moire-tails"
+    MODULE_ROOT="$(tails_vault_module_path "$PERSISTENT_ROOT" moire)"
+    TARGET="$MODULE_ROOT/dist/moire-tails"
     if [[ -x "$TARGET/start-moire.sh" ]]; then
       cd "$TARGET"
       exec ./start-moire.sh "$@"
     fi
-    echo "MOIRÉ Tails bundle is missing. Build it on Linux with Go, Flutter, Tor, and ldd," >&2
-    echo "then copy the generated dist/moire-tails directory to:" >&2
-    echo "  $PERSISTENT_ROOT/moire/dist/moire-tails" >&2
+    echo "MOIRÉ is not installed. Run ./install.sh moire from the Tails Vault checkout." >&2
     exit 2
     ;;
   moneromixer)
-    TARGET="$PERSISTENT_ROOT/moneromixer"
+    TARGET="$(tails_vault_module_path "$PERSISTENT_ROOT" moneromixer)"
     if [[ -x "$TARGET/start" ]]; then
       cd "$TARGET"
       exec ./start

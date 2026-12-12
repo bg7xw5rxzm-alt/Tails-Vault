@@ -27,6 +27,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertIn("Pinned commit:", text)
         self.assertIn("MOIRE Source-Available Dual License", text)
+        self.assertIn("Runtime release: v4.0-release", text)
 
     def test_no_command_prints_help(self):
         output = io.StringIO()
@@ -100,3 +101,12 @@ class CliTests(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Tails OS is required", result.stderr)
+
+    def test_installer_helpers_run_in_isolated_temporary_paths(self):
+        result = subprocess.run(
+            ["bash", str(REPO_ROOT / "tests/test_installer.sh")],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)

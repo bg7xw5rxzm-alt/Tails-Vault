@@ -21,10 +21,10 @@ Persistent Storage and asks before running upstream installation code.
 CipherStick and MoneroMixer may download additional binaries or dependencies
 from their upstream-defined endpoints. They therefore require working network
 access when installing. MOIRÉ downloads its official Tails 7 bundle
-(`v4.0-release`) and verifies SHA-256
+(`v4.0-release`, built from `19f823adda77b452df1205ca231a9cf363d7b717`) and verifies SHA-256
 `a72e8711268e238bc267bb6f3a7cfb3e5811ece4f681c105806f46c403a4198d` before
-unpacking. The source tag resolves to commit
-`19f823adda77b452df1205ca231a9cf363d7b717`.
+unpacking. The vendored source snapshot is `295a57a23a2795504ed8ef4537ce20b5cdb67b16`,
+three commits ahead; it is not used to build the downloaded binary.
 
 Lethe is link-only because its upstream repository publishes no license file.
 Do not treat a vendored source snapshot as a security audit. Review upstream
